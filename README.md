@@ -34,6 +34,7 @@ npm install github:Tech-Blend-Consulting/corelink-apps#main --prefix-path node
 bundle add corelink --git https://github.com/Tech-Blend-Consulting/corelink-apps --glob ruby/*.gemspec
 ```
 
+The Python SDK requires Python 3.12 or later; Python 3.11 is no longer supported.
 The Node SDK requires Node.js 22 or later.
 
 **Java and .NET** — copy the source in. Both are deliberately dependency-free:
@@ -50,7 +51,7 @@ read it.
 For Kubernetes the image is published and pulls anonymously:
 
 ```
-ghcr.io/tech-blend-consulting/corelink-connector:1.28.295
+ghcr.io/tech-blend-consulting/corelink-connector:1.29.28
 ```
 
 For a host, download the binary from the registry. To host the image yourself,
@@ -58,7 +59,7 @@ For a host, download the binary from the registry. To host the image yourself,
 
 ```bash
 cd connector
-docker build --build-arg VERSION=1.28.295 -t corelink-connector:1.28.295 .
+docker build --build-arg VERSION=1.29.28 -t corelink-connector:1.29.28 .
 ```
 
 The binary itself is published per platform at

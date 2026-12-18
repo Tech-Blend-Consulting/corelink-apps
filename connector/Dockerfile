@@ -50,7 +50,14 @@ LABEL org.opencontainers.image.source="https://github.com/Tech-Blend-Consulting/
 # apk upgrade first, so a rebuild takes the base image's security fixes (musl,
 # musl-utils) that landed after the alpine tag was cut. ca-certificates so the
 # connector can verify the platform's TLS.
+# The next apk add names a floor for every package scripts/check-image-packages.sh
+# requires (MIN_PACKAGES, plus ssl_client), so a repository without those versions
+# fails the build instead of producing an image the rescan rejects. A Go test keeps
+# the floors in step with the script.
 RUN apk upgrade --no-cache \
+ && apk add --no-cache 'musl>=1.2.5-r24' 'musl-utils>=1.2.5-r24' 'zlib>=1.4-r0' \
+      'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'busybox>=1.37.0-r32' \
+      'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
  && apk add --no-cache ca-certificates \
  && adduser -D -u 10001 corelink
 

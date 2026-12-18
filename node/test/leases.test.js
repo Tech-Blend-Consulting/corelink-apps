@@ -16,7 +16,7 @@ const { TransitClient } = require('../lib/client');
 const leases = require('../lib/leases');
 
 // A fake broker, started per test so counters never leak between them.
-function startBroker({ renewLimit = 0 } = {}) {
+async function startBroker({ renewLimit = 0 } = {}) {
   const state = { renewals: 0, released: [], requested: [] };
   const server = http.createServer((req, res) => {
     const send = (status, payload) => {
@@ -56,7 +56,11 @@ function startBroker({ renewLimit = 0 } = {}) {
     }
     send(404, {});
   });
-  server.listen(0);
+  // Wait for 'listening' so the port is bound before any test reads it.
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
   server.unref();
   return { server, state, url: () => `http://127.0.0.1:${server.address().port}` };
 }
@@ -68,7 +72,7 @@ function clientFor(broker) {
 }
 
 test('a credential is leased with its terms, and the credential is redacted', async () => {
-  const broker = startBroker();
+  const broker = await startBroker();
   const c = clientFor(broker);
   try {
     const lease = await c.requestCredential(leases.RESOURCE_SECRET, 'secret-1', 300);
@@ -87,7 +91,7 @@ test('a credential is leased with its terms, and the credential is redacted', as
 });
 
 test('an unknown resource type is refused locally', async () => {
-  const broker = startBroker();
+  const broker = await startBroker();
   const c = clientFor(broker);
   try {
     await assert.rejects(() => c.requestCredential('kubernetes', 'x'));
@@ -99,7 +103,7 @@ test('an unknown resource type is refused locally', async () => {
 });
 
 test('renewal tells exhausted apart from not found', async () => {
-  const broker = startBroker({ renewLimit: 1 });
+  const broker = await startBroker({ renewLimit: 1 });
   const c = clientFor(broker);
   try {
     await c.renewLease('lease-1');
@@ -112,7 +116,7 @@ test('renewal tells exhausted apart from not found', async () => {
 });
 
 test('release is idempotent and the listing omits the credential', async () => {
-  const broker = startBroker();
+  const broker = await startBroker();
   const c = clientFor(broker);
   try {
     await c.releaseCredential('lease-1');
@@ -129,7 +133,7 @@ test('release is idempotent and the listing omits the credential', async () => {
 });
 
 test('a session is required', async () => {
-  const broker = startBroker();
+  const broker = await startBroker();
   const c = clientFor(broker);
   c._sessionId = null;
   try {
@@ -142,7 +146,7 @@ test('a session is required', async () => {
 test('keepAlive renews then stops when refused', async () => {
   // One renewal allowed, the next refused: proves it renews, and proves it stops
   // rather than retrying something that cannot succeed.
-  const broker = startBroker({ renewLimit: 1 });
+  const broker = await startBroker({ renewLimit: 1 });
   const c = clientFor(broker);
   c._keepAliveFloorMs = 20;
   try {

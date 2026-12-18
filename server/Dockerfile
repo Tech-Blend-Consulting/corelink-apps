@@ -60,10 +60,17 @@ LABEL org.opencontainers.image.title="CoreLink server" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.source="https://github.com/Tech-Blend-Consulting/corelink-apps"
 
-# apk upgrade takes the newest musl, musl-utils and zlib in the 3.24 repository
-# even when the base image tag was built before a fix (a rebuild otherwise keeps
-# the base image's copies).
+# apk upgrade takes the newest musl, musl-utils, zlib, libcrypto3 and libssl3 in
+# the 3.24 repository even when the base image tag was built before a fix (a
+# rebuild otherwise keeps the base image's copies).
+# The apk add after it names a floor for every package scripts/check-image-packages.sh
+# requires (MIN_PACKAGES, plus ssl_client), so a repository without those versions
+# fails the build instead of producing an image the rescan rejects. A Go test keeps
+# the floors in step with the script.
 RUN apk upgrade --no-cache \
+ && apk add --no-cache 'musl>=1.2.5-r24' 'musl-utils>=1.2.5-r24' 'zlib>=1.4-r0' \
+      'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'busybox>=1.37.0-r32' \
+      'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
  && apk add --no-cache ca-certificates tzdata wget \
  && addgroup -g 1000 secrets \
  && adduser -u 1000 -G secrets -s /sbin/nologin -D secrets

@@ -6,13 +6,19 @@ build-backend = "setuptools.build_meta"
 name = "techblend-transit"
 version = "0.1.0"
 description = "Transit API client for Tech Blend Secrets Management"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
-    "requests>=2.20",
+    # 2.32.0 fixes CVE-2024-35195, 2.32.4 fixes CVE-2024-47081, and 2.33.0 fixes
+    # CVE-2026-25645 (GHSA-gc5v-m9x4-r6x2, extract_zipped_paths).
+    "requests>=2.33.0",
     # AES-256-GCM, to open a sealed envelope. Python has no AEAD in the standard
     # library, and the alternative is the application holding plaintext fetched
     # by something else -- which is what this SDK exists to avoid.
-    "cryptography>=3.4",
+    # 44.0.1 fixes CVE-2024-12797 (bundled OpenSSL in the wheels). 50.0.0 fixes
+    # the later advisories: CVE-2026-26007 (46.0.5), CVE-2026-34073 (46.0.6),
+    # GHSA-537c-gmf6-5ccf (48.0.1), CVE-2026-69248 and CVE-2026-69249 (49.0.0),
+    # and CVE-2026-69247 (50.0.0).
+    "cryptography>=50.0.0",
 ]
 
 [project.urls]
