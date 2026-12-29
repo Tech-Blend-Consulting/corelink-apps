@@ -14,11 +14,21 @@ on:
   push:
     tags:
       - 'server/v*'
+  # Weekly rebuild so Alpine package fixes reach :latest and :stable between
+  # releases. A scheduled run never moves a :<VER> tag; those stay as released.
+  schedule:
+    - cron: '17 4 * * 1'
   workflow_dispatch:
     inputs:
       version:
         description: 'CoreLink release to package, e.g. 1.28.3'
         required: true
+
+# A scheduled run for an older tag must not finish after a tag-push run and move
+# :latest and :stable back to the older release.
+concurrency:
+  group: server-image
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -31,16 +41,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Work out which release to package
         id: release
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          tags="ghcr.io/tech-blend-consulting/corelink-server:latest
+          ghcr.io/tech-blend-consulting/corelink-server:stable"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            # Newest stable server/vX.Y.Z tag by version. Never taken from the ref name.
+            tag="$(git tag --list 'server/v*' --sort=-v:refname | grep -E '^server/v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+            if [ -z "$tag" ]; then
+              echo "no server/vX.Y.Z tag found; refusing to build" >&2
+              exit 1
+            fi
+            echo "version=${tag#server/v}" >> "$GITHUB_OUTPUT"
           else
-            # refs/tags/server/v1.28.3 -> 1.28.3
-            echo "version=${GITHUB_REF_NAME#server/v}" >> "$GITHUB_OUTPUT"
+            if [ -n "${{ github.event.inputs.version }}" ]; then
+              version="${{ github.event.inputs.version }}"
+            else
+              # refs/tags/server/v1.28.3 -> 1.28.3
+              version="${GITHUB_REF_NAME#server/v}"
+            fi
+            echo "version=${version}" >> "$GITHUB_OUTPUT"
+            tags="ghcr.io/tech-blend-consulting/corelink-server:${version}
+          ${tags}"
           fi
+          {
+            echo "tags<<EOF_TAGS"
+            echo "${tags}"
+            echo "EOF_TAGS"
+          } >> "$GITHUB_OUTPUT"
 
       # Published for linux/amd64 and linux/arm64: hosts run both.
       - uses: docker/setup-qemu-action@v3
@@ -60,10 +93,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           build-args: VERSION=${{ steps.release.outputs.version }}
           push: true
-          tags: |
-            ghcr.io/tech-blend-consulting/corelink-server:${{ steps.release.outputs.version }}
-            ghcr.io/tech-blend-consulting/corelink-server:latest
-            ghcr.io/tech-blend-consulting/corelink-server:stable
+          tags: ${{ steps.release.outputs.tags }}
 
       - name: Sign the image digest
         env:

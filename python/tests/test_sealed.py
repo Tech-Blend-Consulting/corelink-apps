@@ -11,7 +11,9 @@ Regenerate the fixture with:
 
 Run:
 
-    python3 -m pytest sdk/python/tests/ -q
+    cd sdk/python && python -m unittest discover -s tests -p test_sealed.py -v
+
+pytest also works if it is installed, but it is not a declared dependency.
 """
 
 import base64
@@ -101,10 +103,6 @@ class TestSealedEnvelope(unittest.TestCase):
                 sealed.envelope_path(bad)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 CERT_FIXTURE = os.path.join(
     os.path.dirname(__file__), "..", "..", "testdata", "sealed_certificate.json"
 )
@@ -181,3 +179,7 @@ class TestAPreBindingEnvelopeOpens(unittest.TestCase):
             sealed.open_envelope(
                 self.fx["envelope"], b"\x00" * 32, self.fx["secret_id"], self.fx["version"]
             )
+
+
+if __name__ == "__main__":
+    unittest.main()
